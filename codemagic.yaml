@@ -1,0 +1,111 @@
+# Codemagic CI/CD configuration for Build Kenya (Android / Kotlin / Jetpack Compose)
+# Docs: https://docs.codemagic.io/yaml-basic-configuration/yaml-getting-started/
+#
+# Workflows included:
+#   1. build-kenya-debug-apk   -> Zero-setup installable debug APK (works immediately)
+#   2. build-kenya-release-apk -> Signed release APK & AAB for Google Play distribution
+#
+# Before running `build-kenya-release-apk`, add a Codemagic Environment Variable group
+# named `build_kenya_signing` with:
+#   - KEYSTORE_BASE64 : base64-encoded contents of your upload keystore (.jks, alias `upload`)
+#   - STORE_PASSWORD  : keystore password
+#   - KEY_PASSWORD    : key password for alias `upload`
+
+workflows:
+  build-kenya-debug-apk:
+    name: Build Kenya - Debug APK
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      java: 21
+      vars:
+        PACKAGE_NAME: "com.aistudio.buildkenya.bkmpzq"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Set up Android SDK 37 and local.properties
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0" || true
+          fi
+      - name: Ensure debug.keystore matches app/build.gradle.kts debugConfig
+        script: |
+          if [ ! -f "$CM_BUILD_DIR/debug.keystore" ]; then
+            if [ -f "$CM_BUILD_DIR/debug.keystore.base64" ]; then
+              base64 --decode "$CM_BUILD_DIR/debug.keystore.base64" > "$CM_BUILD_DIR/debug.keystore"
+            else
+              keytool -genkeypair -v \
+                -keystore "$CM_BUILD_DIR/debug.keystore" \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+      - name: Build debug APK
+        script: |
+          chmod +x "$CM_BUILD_DIR/gradlew"
+          ./gradlew :app:assembleDebug --stacktrace
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+    publishing:
+      email:
+        recipients:
+          - agootoo@gmail.com
+        notify:
+          success: true
+          failure: true
+
+  build-kenya-release-apk:
+    name: Build Kenya - Signed Release APK & AAB
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      java: 21
+      groups:
+        - build_kenya_signing
+      vars:
+        PACKAGE_NAME: "com.aistudio.buildkenya.bkmpzq"
+    scripts:
+      - name: Set up Android SDK 37 and local.properties
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0" || true
+          fi
+      - name: Configure release upload keystore
+        script: |
+          if [ -z "${KEYSTORE_BASE64:-}" ] || [ -z "${STORE_PASSWORD:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "ERROR: Missing KEYSTORE_BASE64, STORE_PASSWORD, or KEY_PASSWORD in group build_kenya_signing."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$CM_BUILD_DIR/my-upload-key.jks"
+          echo "KEYSTORE_PATH=$CM_BUILD_DIR/my-upload-key.jks" >> "$CM_ENV"
+      - name: Build signed release APK and App Bundle (AAB)
+        script: |
+          chmod +x "$CM_BUILD_DIR/gradlew"
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+      - app/build/outputs/bundle/release/*.aab
+      - app/build/outputs/mapping/release/mapping.txt
+    publishing:
+      email:
+        recipients:
+          - agootoo@gmail.com
+        notify:
+          success: true
+          failure: true
