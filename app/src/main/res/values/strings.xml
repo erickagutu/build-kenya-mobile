@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Build Kenya</string>
+    <string name="tagline">Quality Construction Materials Across Kenya</string>
+    <string name="domain_name">buildkenya.co.ke</string>
+    <string name="contact_phone">+254 712 216022</string>
+    <string name="contact_email">sales@buildkenya.co.ke</string>
+    <string name="mpesa_till_number">5305742</string>
+    <string name="sample_price_notice">Sample prices — confirm current rates via Quote or WhatsApp</string>
+    <string name="cd_brand_logo">Build Kenya logo</string>
+    <string name="cd_open_menu">Open categories menu</string>
+    <string name="cd_search">Search materials</string>
+    <string name="cd_cart">Open shopping cart</string>
+    <string name="cd_whatsapp">Chat on WhatsApp with Build Kenya</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_copy_till">Copy M-Pesa Till Number</string>
+    <string name="cd_remove_item">Remove item</string>
+    <string name="cd_decrease_qty">Decrease quantity</string>
+    <string name="cd_increase_qty">Increase quantity</string>
+</resources>
